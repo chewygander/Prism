@@ -788,7 +788,7 @@ fun main(args: Array<String>) {
                 appScope.launch { likeActions.toggleLike(song) }
             }
 
-            if (pageDrawn || !mainVisible) DesktopTray(
+            if ((pageDrawn || !mainVisible) && Os.trayWorks) DesktopTray(
                 state = playerState,
                 notifier = services.notifier,
                 liked = currentLiked,
