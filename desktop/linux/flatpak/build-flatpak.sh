@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-archive="${1:?Usage: build-flatpak.sh Prism-Linux-x86_64.tar.gz [output directory]}"
+archive="${1:?Usage: build-flatpak.sh Prism-Linux-x86_64.tar.gz [output directory] <app archive SHA-256>}"
 archive="$(realpath "$archive")"
 out="$(realpath -m "${2:-.}")"
 mkdir -p "$out"
-echo "c1f816f53bc391be7ce966f96484c796884ee126a8b1ef5c70325d22c4659d07  $archive" | sha256sum -c -
+expected="${3:?Pass the expected SHA-256 of the newly built app archive}"
+[[ "$expected" =~ ^[a-f0-9]{64}$ ]] || { echo "Invalid SHA-256" >&2; exit 1; }
+echo "$expected  $archive" | sha256sum -c -
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 id=io.github.chewygander.Prism
 ref=25.08
@@ -59,11 +61,11 @@ cat > "$b/files/share/metainfo/$id.metainfo.xml" <<META
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <developer id="io.github.Yigder"><name>Yigder (Prism upstream)</name></developer>
-  <description><p>Prism's native Linux 1.9.2 test image, packaged without changing its application code. This independent Flatpak preview is not an official upstream or Flathub release.</p></description>
+  <description><p>Prism's native Linux 1.9.2 test image with a Gamescope system tray guard. This independent Flatpak preview is not an official upstream or Flathub release.</p></description>
   <launchable type="desktop-id">$id.desktop</launchable>
   <url type="homepage">https://github.com/Yigder/Prism</url>
   <url type="bugtracker">https://github.com/chewygander/Prism/issues</url>
-  <releases><release version="1.9.2-preview.2" date="2026-12-28"/></releases>
+  <releases><release version="1.9.2-preview.3" date="2026-12-28"/></releases>
   <content_rating type="oars-1.1"/>
 </component>
 META
@@ -86,7 +88,7 @@ METADATA
 # Export the desktop entry, icon and metainfo using Flatpak's normal finalizer.
 flatpak build-finish "$b"
 flatpak build-export ${FLATPAK_EXPORT_FLAGS:-} --arch=x86_64 "$temp/repo" "$b" stable
-flatpak build-bundle --arch=x86_64 --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$temp/repo" "$out/Prism-1.9.2-Flatpak-Preview2-x86_64.flatpak" "$id" stable
+flatpak build-bundle --arch=x86_64 --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$temp/repo" "$out/Prism-1.9.2-Flatpak-Preview3-x86_64.flatpak" "$id" stable
 # Read back the actual bundle via a fresh repository.
 mkdir -p "$temp/verify-build/files/bin"
 printf '#!/bin/sh\nexit 0\n' > "$temp/verify-build/files/bin/verify"
@@ -94,7 +96,7 @@ chmod +x "$temp/verify-build/files/bin/verify"
 printf '[Application]\nname=io.github.chewygander.Verification\nruntime=org.freedesktop.Platform/x86_64/25.08\nsdk=org.freedesktop.Sdk/x86_64/25.08\ncommand=verify\n' > "$temp/verify-build/metadata"
 flatpak build-finish "$temp/verify-build"
 flatpak build-export --no-update-summary "$temp/verify-repo" "$temp/verify-build" stable
-flatpak build-import-bundle "$temp/verify-repo" "$out/Prism-1.9.2-Flatpak-Preview2-x86_64.flatpak"
+flatpak build-import-bundle "$temp/verify-repo" "$out/Prism-1.9.2-Flatpak-Preview3-x86_64.flatpak"
 flatpak repo --info "$temp/verify-repo"
 flatpak repo --branches "$temp/verify-repo"
-sha256sum "$out/Prism-1.9.2-Flatpak-Preview2-x86_64.flatpak"
+sha256sum "$out/Prism-1.9.2-Flatpak-Preview3-x86_64.flatpak"
