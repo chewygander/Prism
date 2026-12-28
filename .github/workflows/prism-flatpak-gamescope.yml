@@ -19,7 +19,7 @@ jobs:
       - name: Install packaging tools
         run: sudo apt-get update && sudo apt-get install -y flatpak imagemagick
       - name: Test Gamescope and desktop tray logic
-        run: ./gradlew -p desktop -Pprism.jdk=21 --no-daemon test --tests desktop.app.LinuxRowsTest
+        run: ./gradlew -p desktop -Pprism.jdk=21 --no-daemon :test --tests desktop.app.LinuxRowsTest
       - name: Build native app
         run: bash desktop/linux/build.sh
       - name: Package app image and source
