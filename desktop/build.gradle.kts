@@ -411,8 +411,14 @@ val copySharedTests by tasks.registering(Sync::class) {
     }
     into(sharedTestSrc)
 }
+// Opt-in focused CI: compile only the Gamescope/tray regression test and its category marker.
+// The normal desktop test suite and shared tests are unchanged when this flag is absent.
+val gamescopeOnly = providers.gradleProperty("prism.gamescopeOnly").orNull == "true"
 sourceSets.test {
     kotlin.srcDir(copySharedTests)
+    if (gamescopeOnly) {
+        kotlin.include("desktop/app/LinuxRowsTest.kt", "desktop/test/LiveNetwork.kt")
+    }
 }
 tasks.processResources {
     from("../app/src/main/assets") { include("ejs/**") }
@@ -791,7 +797,7 @@ tasks.test {
     (project.findProperty("testTimeoutMinutes") as String?)?.toLongOrNull()?.let { timeout.set(Duration.ofMinutes(it)) }
     // desktop/picture: the tests use FFmpeg's whole natives jar, not the trimmed copy the app ships (see ffmpegNatives).
     classpath = classpath.filter { it.name != FFMPEG_NATIVES_SHIPPED }
-    finalizedBy(shippedFfmpegTest)
+    if (!gamescopeOnly) finalizedBy(shippedFfmpegTest)
     // Tests never touch the real data folder (%LOCALAPPDATA%\Prism): desktop.data.DesktopPaths reads this first.
     systemProperty("prism.data", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
 }
