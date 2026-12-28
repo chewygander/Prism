@@ -58,9 +58,9 @@ class PartyPlayerHereTest {
         assertEquals(songs[1].id, here.read().songId)
         // One step done of two: the place it reads is the song's start, not where it was sent.
         here.next(1_000.0)
-        val skip = waiting.first()
+        val pendingSkip: () -> Unit = waiting.first()
         waiting.clear()
-        skip()
+        pendingSkip.invoke()
         assertFalse(here.read().moving)
     }
 
