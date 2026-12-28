@@ -3,6 +3,7 @@ package desktop.app
 import com.prism.music.R
 import com.prism.music.tr
 import desktop.ui.settings.DesktopWords
+import desktop.ui.settings.SettingsIndexData
 import desktop.ui.settings.SettingsSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,7 +60,9 @@ class LinuxRowsTest {
 
     /** Every name hidden is a row search knows, or hiding it would do nothing. */
     @Test fun theHiddenNamesAreRealRows() {
-        val titles = SettingsSearch.all.map { it.title }.toSet()
+        // The public search list is already filtered for the host OS. Check the raw index instead.
+        val titles = SettingsIndexData.entries().map { it.third }.toSet()
         assertEquals(emptySet<String>(), SettingsSearch.hiddenHere(linux = true, tray = false) - titles)
+        assertTrue(SettingsSearch.all.none { it.title in SettingsSearch.hiddenHere() })
     }
 }
