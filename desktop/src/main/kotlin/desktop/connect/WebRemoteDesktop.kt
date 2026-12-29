@@ -29,6 +29,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 
 // The page's JSON, field for field as the phone's WebRemote writes it (app/src/main/assets/remote/remote.js reads it).
