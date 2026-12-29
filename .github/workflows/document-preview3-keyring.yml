@@ -1,0 +1,53 @@
+name: Document Preview 3 Gaming Mode keyring workaround
+on:
+  push:
+    branches: [document-flatpak-preview3-keyring]
+    paths: ['.github/workflows/document-preview3-keyring.yml']
+permissions:
+  contents: write
+concurrency:
+  group: document-preview3-keyring
+  cancel-in-progress: false
+jobs:
+  notes:
+    if: github.repository == 'chewygander/Prism'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: chewygander/Prism
+      TAG: v1.9.2-flatpak-preview.3
+    steps:
+      - name: Append tested workaround without changing release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json body --jq .body > notes.md
+          if grep -Fq '### Bazzite Gaming Mode: saved sign-in workaround' notes.md; then
+            echo "Already documented."
+            exit 0
+          fi
+          cat >> notes.md <<'NOTES'
+
+          ### Bazzite Gaming Mode: saved sign-in workaround
+
+          Preview 3 fixes the disappearing window, but on the tested Bazzite/KDE system, Gaming Mode did not start KDE Wallet's Secret Service (`ksecretd`). This made saved sign-in unavailable even though Desktop Mode worked. Starting the host keyring, pairing from the phone again, and closing/reopening Prism restored persistent sign-in.
+
+          **Optional Steam shortcut workaround (tested on Bazzite):**
+
+          In Desktop Mode, open the properties of the non-Steam Prism shortcut. Save a copy of the original target and launch options so that you can restore them later.
+
+          - Target: `"/usr/bin/bash"`
+          - Start In: leave unchanged.
+          - Launch Options (one line):
+
+          ```sh
+          -c 'if ! busctl --user status org.freedesktop.secrets >/dev/null 2>&1; then systemd-run --user --collect --unit=prism-gaming-keyring -E DISPLAY="$DISPLAY" -E QT_QPA_PLATFORM=xcb /usr/bin/ksecretd; sleep 3; fi; exec /usr/bin/flatpak run io.github.chewygander.Prism'
+          ```
+
+          Restart into Gaming Mode and launch Prism. If prompted, unlock KDE Wallet normally. Pair again if necessary. The shortcut starts the existing host keyring only when its Secret Service is unavailable; it does not remove the wallet password, replace Prism's encryption, or expand the Flatpak's sandbox permissions. It is an opt-in host-side workaround, not an automatic feature of the Flatpak itself. It is specific to systems with KDE Wallet and systemd, not a universal Linux fix. If it fails, restore the original shortcut settings and use Desktop Mode for sign-in; do not delete your wallet or saved data.
+
+          Confirmed on one Bazzite system: Gaming Mode launches, music plays, phone pairing succeeds, saved sign-in survives reopening, and the Steam shortcut works after restarting. Further testing with other distributions and password-protected wallets is welcome.
+          NOTES
+          gh release edit "$TAG" --notes-file notes.md
+          gh release view "$TAG" --json url,body,assets --jq '{url, documented: (.body | contains("### Bazzite Gaming Mode: saved sign-in workaround")), assets: [.assets[].name]}'
