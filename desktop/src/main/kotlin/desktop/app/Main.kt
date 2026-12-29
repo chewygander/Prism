@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import desktop.net.StreamHttp
 import desktop.os.WindowsMedia
 import desktop.signin.Account
@@ -193,13 +194,16 @@ fun main(args: Array<String>) {
     var bringToFront: (() -> Unit)? = null
     // desktop/finish-m9 (B49): launch arguments and single-instance handoff arguments.
     val incomingArgs = LaunchInbox()
-    val initialArgs = args.toList()
+    val deckyEnabled = Os.isLinux && System.getenv("PRISM_DECKY_BRIDGE") == "1"
+    val deckyBackground = deckyEnabled && "--decky-background" in args
+    val initialArgs = args.filter { it != "--decky-background" }
 
     val instance = SingleInstance.acquire(
         dataDir = dataDir,
         args = initialArgs,
         onActivate = { SwingUtilities.invokeLater { bringToFront?.invoke() } },
         onArgs = { handedOff -> incomingArgs.offer(handedOff) },
+        notifyExisting = !deckyBackground,
     )
     if (instance is SingleInstance.AcquireResult.Secondary) {
         return
@@ -209,7 +213,7 @@ fun main(args: Array<String>) {
     }
     val primaryHandle = instance as SingleInstance.AcquireResult.Primary
     // The start archive (StartArchive): marks this start until its window shows, so one that never does is started without it.
-    val startArchive = StartArchive.here(dataDir)?.also { it.begin() }
+    val startArchive = if (deckyBackground) null else StartArchive.here(dataDir)?.also { it.begin() }
     // prism:// links and "Open with" for music files, from the installed app only (never takes over a file type).
     WindowsRegistration.registerIfInstalled()
     // A restore picked last time (Settings → Backup & about) goes in place first, before anything opens its files.
@@ -374,6 +378,7 @@ fun main(args: Array<String>) {
                     isGuest = { connectRef.get()?.together?.holdsQueue == true },
                 ).also { shutdown.queue.set(it) }
             }
+            val deckyReady = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
             LaunchedEffect(player, queueStore) {
                 if (player is desktop.player.DesktopPlayer && player.state.value.queue.isEmpty()) {
                     val saved = withContext(Dispatchers.IO) { queueStore.load() }
@@ -381,6 +386,8 @@ fun main(args: Array<String>) {
                     val volume = System.getProperty("prism.volume")?.toFloatOrNull()?.coerceIn(0f, 1f)
                     if (saved != null && player.state.value.queue.isEmpty()) player.restore(saved.copy(volume = volume ?: saved.volume))
                 }
+                withContext(Dispatchers.IO) { (player as? desktop.player.DesktopPlayer)?.callOnPlayer {} }
+                deckyReady.set(true)
                 queueStore.watch(player, this)
                 // The party by link Prism was at when it was closed, once the queue above is really there (it is kept from then on).
                 withContext(Dispatchers.IO) {
@@ -682,7 +689,7 @@ fun main(args: Array<String>) {
                     s.start()
                 }
             }
-            var mainVisible by remember { mutableStateOf(true) }
+            var mainVisible by remember { mutableStateOf(!deckyBackground) }
             // The first page is drawn: the tray icon and the rest that can wait until then.
             var pageDrawn by remember { mutableStateOf(false) }
             // The mini player's lyric line asks the main window to open the full player (each ask counts up).
@@ -773,7 +780,13 @@ fun main(args: Array<String>) {
             // The lock is let go by the shutdown, after the database is closed.
             fun quitApp() = exitApplication()
 
+            // The Decky-started instance is independent of Steam's current game.
+            DisposableEffect(mainVisible, deckyBackground) {
+                if (!mainVisible && deckyBackground) bringToFront = { mainVisible = true }
+                onDispose { }
+            }
             fun closeMainWindow() {
+                if (deckyBackground) { mainVisible = false; return }
                 // Never hidden where there's no tray to bring it back from.
                 when (windowCloseAction(settingsRepo.keepPlayingInTray && Os.trayWorks)) {
                     // The window is made anew when it comes back: asks already answered must not be answered again.
@@ -788,7 +801,27 @@ fun main(args: Array<String>) {
                 appScope.launch { likeActions.toggleLike(song) }
             }
 
-            if ((pageDrawn || !mainVisible) && Os.trayWorks) DesktopTray(
+            DisposableEffect(connect, deckyEnabled) {
+                val bridge = if (deckyEnabled && connect != null) runCatching {
+                    desktop.connect.DeckyBridge(
+                        dataDir, connect.webRemote, ready = { deckyReady.get() },
+                        library = {
+                            val signedIn = signIn.account.value != null
+                            val own = ownLibrary.kept(!signedIn).first()
+                            if (signedIn) musicSource.library().withOwn(own) else own
+                        },
+                        playlist = { id -> ownLibrary.songsOf(id) ?: musicSource.playlist(id).songs },
+                        liked = { player.state.value.current?.id?.let { it in libraryActions.likedIds.value } ?: false },
+                        toggleLike = { player.state.value.current?.let { song -> appScope.launch { likeActions.toggleLike(song) } } },
+                        open = { SwingUtilities.invokeLater { mainVisible = true; bringToFront?.invoke() } },
+                        hide = { if (deckyBackground) SwingUtilities.invokeLater { mainVisible = false }; deckyBackground },
+                        quit = { SwingUtilities.invokeLater { quitApp() } },
+                    )
+                }.onFailure { System.err.println("Decky local bridge could not start: " + it.javaClass.simpleName) }.getOrNull() else null
+                onDispose { bridge?.close() }
+            }
+
+            if (!deckyBackground && (pageDrawn || !mainVisible) && Os.trayWorks) DesktopTray(
                 state = playerState,
                 notifier = services.notifier,
                 liked = currentLiked,
@@ -1119,3 +1152,4 @@ fun main(args: Array<String>) {
     // Nothing may keep the process alive with no window (a non-daemon thread of AWT's or a library's).
     exitProcess(0)
 }
+

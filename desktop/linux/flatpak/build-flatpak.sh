@@ -37,9 +37,11 @@ done
 cat > "$b/files/bin/prism" <<'LAUNCH'
 #!/bin/sh
 export PATH="/app/bin:$PATH"
+export PRISM_DECKY_BRIDGE=1
 exec /app/opt/prism/bin/Prism "$@"
 LAUNCH
 chmod +x "$b/files/bin/prism"
+printf '1\n' > "$b/files/share/prism-decky-background"
 cat > "$b/files/share/applications/$id.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
@@ -65,7 +67,7 @@ cat > "$b/files/share/metainfo/$id.metainfo.xml" <<META
   <launchable type="desktop-id">$id.desktop</launchable>
   <url type="homepage">https://github.com/Yigder/Prism</url>
   <url type="bugtracker">https://github.com/chewygander/Prism/issues</url>
-  <releases><release version="1.9.2-preview.3" date="2026-12-28"/></releases>
+  <releases><release version="1.9.2-background-preview.1" date="2026-12-29"/></releases>
   <content_rating type="oars-1.1"/>
 </component>
 META
@@ -88,7 +90,7 @@ METADATA
 # Export the desktop entry, icon and metainfo using Flatpak's normal finalizer.
 flatpak build-finish "$b"
 flatpak build-export ${FLATPAK_EXPORT_FLAGS:-} --arch=x86_64 "$temp/repo" "$b" stable
-flatpak build-bundle --arch=x86_64 --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$temp/repo" "$out/Prism-1.9.2-Flatpak-Preview3-x86_64.flatpak" "$id" stable
+flatpak build-bundle --arch=x86_64 --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$temp/repo" "$out/Prism-1.9.2-Flatpak-BackgroundPreview1-x86_64.flatpak" "$id" stable
 # Read back the actual bundle via a fresh repository.
 mkdir -p "$temp/verify-build/files/bin"
 printf '#!/bin/sh\nexit 0\n' > "$temp/verify-build/files/bin/verify"
@@ -96,7 +98,8 @@ chmod +x "$temp/verify-build/files/bin/verify"
 printf '[Application]\nname=io.github.chewygander.Verification\nruntime=org.freedesktop.Platform/x86_64/25.08\nsdk=org.freedesktop.Sdk/x86_64/25.08\ncommand=verify\n' > "$temp/verify-build/metadata"
 flatpak build-finish "$temp/verify-build"
 flatpak build-export --no-update-summary "$temp/verify-repo" "$temp/verify-build" stable
-flatpak build-import-bundle "$temp/verify-repo" "$out/Prism-1.9.2-Flatpak-Preview3-x86_64.flatpak"
+flatpak build-import-bundle "$temp/verify-repo" "$out/Prism-1.9.2-Flatpak-BackgroundPreview1-x86_64.flatpak"
 flatpak repo --info "$temp/verify-repo"
 flatpak repo --branches "$temp/verify-repo"
-sha256sum "$out/Prism-1.9.2-Flatpak-Preview3-x86_64.flatpak"
+sha256sum "$out/Prism-1.9.2-Flatpak-BackgroundPreview1-x86_64.flatpak"
+

@@ -220,6 +220,18 @@ class WebRemoteDesktop(
         return true
     }
 
+    // Local Decky bridge reuses the same song representation without starting the browser server.
+    fun deckySongs(songs: List<Song>): JsonObject = json.parseToJsonElement(
+        """{"songs":${json.encodeToString(ListSerializer(RSong.serializer()), songs.take(150).map(::rsong))}}"""
+    ).jsonObject
+
+    fun deckyPlayList(songs: List<Song>, index: Int): Boolean {
+        if (index !in songs.indices) return false
+        player.playQueue(songs, index)
+        bump()
+        return true
+    }
+
     override fun search(query: String): String {
         if (query.isBlank()) return """{"songs":[]}"""
         val songs = runCatching { runBlocking(Dispatchers.IO) { withTimeoutOrNull(15_000) { searchSongs(query) } } }.getOrNull()
@@ -277,3 +289,4 @@ class WebRemoteDesktop(
         }.getOrNull()
     }
 }
+

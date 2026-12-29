@@ -60,6 +60,7 @@ object SingleInstance {
         args: List<String>,
         onActivate: () -> Unit,
         onArgs: (List<String>) -> Unit,
+        notifyExisting: Boolean = true,
     ): AcquireResult {
         dataDir.mkdirs()
         val lockFile = File(dataDir, LOCK_FILE)
@@ -73,7 +74,7 @@ object SingleInstance {
         val lock = runCatching { channel.tryLock() }.getOrNull()
         if (lock == null) {
             runCatching { channel.close() }
-            val notified = notifyPrimary(portFile, args)
+            val notified = notifyExisting && notifyPrimary(portFile, args)
             return AcquireResult.Secondary(notifiedPrimary = notified)
         }
 
@@ -130,3 +131,4 @@ object SingleInstance {
         }.getOrDefault(false)
     }
 }
+
